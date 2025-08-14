@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<title>Tiền trọ OFFLINE</title>
+<style>
+  :root{
+    --bg:#f7fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b;
+    --primary:#3b82f6; --primary-600:#2563eb; --ring:#93c5fd55;
+    --shadow:0 8px 20px rgba(2,6,23,0.06); --radius:18px;
+    --warn-bg:#fff7ed; --warn-border:#fed7aa; --warn-text:#7c2d12;
+    --gate-bg:#f1f5f9; --gate-text:#475569;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+  .container{max-width:980px;margin:0 auto;padding:16px 12px 110px}
+  .topbar{display:flex;gap:10px;align-items:center;padding:10px 8px}
+  .topbar .logo{font-size:22px;font-weight:800}
+  .crumbs{font-size:14px;color:var(--muted)}
+  .toast{position:sticky;top:0;z-index:50;margin:8px 12px 0}
+  .toast .box{background:var(--warn-bg);border:2px solid var(--warn-border);color:var(--warn-text);padding:12px 14px;border-radius:14px;box-shadow:var(--shadow);white-space:pre-line}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0;position:relative}
+  .section-title{font-weight:700;font-size:20px;margin:2px 0 10px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:720px){ .row{grid-template-columns:1fr} }
+  .label{font-size:13px;color:var(--muted);margin:4px 0 6px}
+  input[type="text"],input[type="number"],input[type="month"]{
+    width:100%;border:1px solid #e2e8f0;background:#f8fafc;border-radius:14px;
+    padding:14px 14px;font-size:18px;outline:none;
+  }
+  input:focus{border-color:var(--primary);box-shadow:0 0 0 4px var(--ring)}
+  .badge{font-size:12px;color:#1f2937;background:#e5e7eb;border-radius:999px;padding:4px 8px;margin-left:10px}
+  .camera-btn{display:inline-flex;gap:10px;align-items:center;border:2px solid #e2e8f0;background:#fff;padding:12px 14px;border-radius:16px;font-weight:700;cursor:pointer;user-select:none}
+  .camera-btn:active{transform:scale(.98)}
+  .camera-btn .ic{font-size:18px}
+  .preview{margin-top:10px;border-radius:14px;overflow:hidden;border:1px dashed #cbd5e1;background:#0f172a;display:none}
+  .preview img{width:100%;display:block}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:12px 10px;border-bottom:1px solid #e5e7eb;font-size:16px}
+  th{color:var(--muted);text-align:left}
+  tfoot td{font-weight:800}
+  .money{font-variant-numeric:tabular-nums;text-align:right}
+  .muted{color:var(--muted)}
+  .footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5e7eb;padding:12px;display:flex;gap:10px;justify-content:center}
+  .btn{appearance:none;border:none;border-radius:14px;padding:16px 18px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:var(--shadow);transition:opacity .15s,transform .06s}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:active{transform:scale(.99);background:var(--primary-600)}
+  .camera-btn[aria-disabled="true"]{opacity:.6; pointer-events:none}
+
+.error-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 60px; /* để không đè lên footer */
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+  padding: 12px 16px;
+  text-align: center;
+  border-top: 2px solid #fecaca;
+  box-shadow: 0 -2px 6px rgba(0,0,0,0.05);
+  z-index: 100;
+}
+</style>
+<link href="manifest.webmanifest" rel="manifest"/>
+<meta content="#3b82f6" name="theme-color"/>
+<!-- iOS PWA support -->
+<meta content="yes" name="apple-mobile-web-app-capable"/>
+<meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
+<meta content="Tiền trọ" name="apple-mobile-web-app-title"/>
+<link href="icons/apple-touch-icon.png" rel="apple-touch-icon"/>
+<meta content="telephone=no" name="format-detection"/>
+</head>
+<body>
+<div class="toast" id="toast" style="display:none"><div class="box" id="toastMsg"></div></div>
+<div class="container">
+<div class="topbar">
+<div class="logo">🧮 Tiền trọ OFFLINE</div>
+<div class="crumbs">Nhập tên • Chụp ảnh chỉ số • Tạo phiếu &amp; gửi</div>
+</div>
+<div class="card">
+<div class="row">
+<div>
+<div class="label">Tháng tính tiền</div>
+<input id="month" type="month"/>
+</div>
+<div>
+<div class="label">Người thuê </div>
+<input id="tenant" placeholder="VD: Phòng 1 - Nga" type="text"/>
+<div id="tenantHint" style="font-size:12px;color:#e11d48;margin-top:4px;display:none">🔒 Vui lòng chụp đủ ảnh điện & nước để nhập tên</div>
+</div>
+</div>
+<div class="label muted">Đơn giá: Phòng 2.500.000đ • Điện 4.000đ • Nước 8.000đ.</div>
+</div>
+<div class="card" id="electricCard">
+<div class="section-title">Điện</div>
+<div class="row">
+<div>
+<div class="label">Số cũ (kWh)</div>
+<input id="elecOld" inputmode="numeric" placeholder="0" type="number"/>
+</div>
+<div>
+<div class="label">Số mới (kWh)</div>
+<input id="elecNew" inputmode="numeric" placeholder="0" type="number"/>
+</div>
+</div>
+<div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+<label aria-disabled="true" class="camera-btn" id="elecBtn">
+<span class="ic">📷</span>
+<input accept="image/*" capture="environment" id="elecPhoto" style="display:none" type="file"/>
+<span>Chụp ảnh chỉ số điện</span>
+</label>
+</div>
+<div class="preview" id="elecPreview"><img alt="Ảnh điện" id="elecImg"/></div>
+</div>
+<div class="card" id="waterCard">
+<div class="section-title">Nước</div>
+<div class="row">
+<div>
+<div class="label">Số cũ (m³)</div>
+<input id="waterOld" inputmode="numeric" placeholder="0" type="number"/>
+</div>
+<div>
+<div class="label">Số mới (m³)</div>
+<input id="waterNew" inputmode="numeric" placeholder="0" type="number"/>
+</div>
+</div>
+<div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+<label aria-disabled="true" class="camera-btn" id="waterBtn">
+<span class="ic">📷</span>
+<input accept="image/*" capture="environment" id="waterPhoto" style="display:none" type="file"/>
+<span>Chụp ảnh chỉ số nước</span>
+</label>
+</div>
+<div class="preview" id="waterPreview"><img alt="Ảnh nước" id="waterImg"/></div>
+</div>
+<div class="card">
+<div class="section-title">HÓA ĐƠN TIỀN PHÒNG <span class="muted" id="issuedAt"></span></div>
+<div class="label muted">Hiển thị đơn giá, số tiêu thụ và thành tiền.</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Mục</th><th class="muted">Số cũ</th><th class="muted">Số mới</th><th>Tiêu thụ</th><th>Đơn giá</th><th class="money">Thành tiền</th></tr>
+</thead>
+<tbody>
+<tr><td>Tiền phòng</td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td><td class="money" id="price_rent">0</td><td class="money" id="rentAmount">0</td></tr>
+<tr><td>Điện</td><td id="t_eOld">0</td><td id="t_eNew">0</td><td id="t_eUse">0</td><td class="money" id="price_elec">0</td><td class="money" id="t_eMoney">0</td></tr>
+<tr><td>Nước</td><td id="t_wOld">0</td><td id="t_wNew">0</td><td id="t_wUse">0</td><td class="money" id="price_water">0</td><td class="money" id="t_wMoney">0</td></tr>
+</tbody>
+<tfoot>
+<tr><td colspan="5">TỔNG CỘNG</td><td class="money" id="grand">0</td></tr>
+</tfoot>
+</table>
+</div>
+</div>
+</div>
+<div class="footer">
+<button class="btn btn-primary" id="btnCreate">🧾 Tạo phiếu &amp; Gửi</button>
+</div>
+<script>
+(function(){
+  // Fixed prices
+  const RENT=2500000, WATER_RATE=8000, ELEC_RATE=4000;
+
+  // Utils
+  const $=(s)=>document.querySelector(s);
+  const fmtVND=(n)=>(n||0).toLocaleString('vi-VN');
+  const pad2=(n)=>String(n).padStart(2,'0');
+  function key_MMYYYY(date){return pad2(date.getMonth()+1)+'-'+date.getFullYear();}
+  function prevKey_MMYYYY(key){const [m,y]=key.split('-').map(Number);const d=new Date(y,m-1,1);d.setMonth(d.getMonth()-1);return key_MMYYYY(d);}
+  function storageKey(monKey){return 'tientro-'+monKey;}
+  function storageKey_OLD(y_m){return 'tientro-'+y_m;} // legacy YYYY-MM
+  function showToast(msg, autoHide=true){const t=$('#toast'),m=$('#toastMsg');m.textContent=msg;t.style.display='block';if(autoHide)setTimeout(()=>t.style.display='none',3500);}
+
+  // DOM
+  const month=$('#month'), tenant=$('#tenant');
+  const elecOld=$('#elecOld'), elecNew=$('#elecNew');
+  const waterOld=$('#waterOld'), waterNew=$('#waterNew');
+  const elecPhoto=$('#elecPhoto'), waterPhoto=$('#waterPhoto');
+  const elecImg=$('#elecImg'), waterImg=$('#waterImg');
+  const elecPreview=$('#elecPreview'), waterPreview=$('#waterPreview');
+  const price_rent=$('#price_rent'), price_elec=$('#price_elec'), price_water=$('#price_water');
+  const rentAmount=$('#rentAmount');
+  const t_eOld=$('#t_eOld'), t_eNew=$('#t_eNew'), t_eUse=$('#t_eUse'), t_eMoney=$('#t_eMoney');
+  const t_wOld=$('#t_wOld'), t_wNew=$('#t_wNew'), t_wUse=$('#t_wUse'), t_wMoney=$('#t_wMoney');
+  const grand=$('#grand'), issuedAt=$('#issuedAt');
+  const btnCreate=$('#btnCreate');
+  const elecBtn=$('#elecBtn'), waterBtn=$('#waterBtn');
+
+  // init
+  const now=new Date(); month.value=now.toISOString().slice(0,7);
+  price_rent.textContent=fmtVND(RENT); price_elec.textContent=fmtVND(ELEC_RATE); price_water.textContent=fmtVND(WATER_RATE);
+  rentAmount.textContent=fmtVND(RENT);
+
+  // watermark photo
+  async function processPhoto(file, reading, type){
+    return new Promise((resolve,reject)=>{
+      const img=new Image(); img.onload=()=>{
+        const maxW=1080, s=Math.min(1,maxW/img.width), W=Math.round(img.width*s), H=Math.round(img.height*s);
+        const c=document.createElement('canvas'); c.width=W; c.height=H; const ctx=c.getContext('2d'); ctx.drawImage(img,0,0,W,H);
+        const barH=Math.min(180,Math.round(H*0.25)); ctx.fillStyle='rgba(15,23,42,0.92)'; ctx.fillRect(0,H-barH,W,barH);
+        const ts=new Date(); const tsStr=[pad2(ts.getHours()),pad2(ts.getMinutes()),pad2(ts.getSeconds())].join(':')+' '+pad2(ts.getDate())+'/'+pad2(ts.getMonth()+1)+'/'+ts.getFullYear();
+        const yymm=month.value.split('-'); const title=type+' • '+yymm[1]+'-'+yymm[0];
+        ctx.fillStyle='#fff'; ctx.textBaseline='top';
+        ctx.font='700 '+Math.round(barH*0.22)+'px system-ui'; ctx.fillText(title,24,H-barH+12);
+        ctx.font='600 '+Math.round(barH*0.18)+'px system-ui'; ctx.fillText(tsStr,24,H-barH+12+Math.round(barH*0.28));
+        ctx.font='800 '+Math.round(barH*0.28)+'px system-ui'; ctx.fillText('Chỉ số: '+(reading||0)+(type==='Điện'?' kWh':' m³'),24,H-barH+12+Math.round(barH*0.28)*2);
+        resolve(c.toDataURL('image/jpeg',0.9));
+      }; img.onerror=reject; img.src=URL.createObjectURL(file);
+    });
+  }
+
+  // save & bill
+  function buildData(){
+    return {
+      tenant:tenant.value||'',
+      rent:RENT,
+      elec:{ old:Number(elecOld.value||0), new:Number(elecNew.value||0), rate:ELEC_RATE, img:elecImg.src||'' },
+      water:{ old:Number(waterOld.value||0), new:Number(waterNew.value||0), rate:WATER_RATE, img:waterImg.src||'' },
+      updatedAt:new Date().toISOString()
+    };
+  }
+  function saveCurrent(){
+    const monKey=month.value.slice(5,7)+'-'+month.value.slice(0,4);
+    localStorage.setItem(storageKey(monKey), JSON.stringify(buildData()));
+  }
+  function updateBill(){
+    const eOld=Number(elecOld.value||0), eNew=Number(elecNew.value||0);
+    const wOld=Number(waterOld.value||0), wNew=Number(waterNew.value||0);
+    const eUse=Math.max(0,eNew-eOld), wUse=Math.max(0,wNew-wOld);
+    const eMoney=eUse*ELEC_RATE, wMoney=wUse*WATER_RATE;
+    t_eOld.textContent=eOld; t_eNew.textContent=eNew; t_eUse.textContent=eUse; t_eMoney.textContent=fmtVND(eMoney);
+    t_wOld.textContent=wOld; t_wNew.textContent=wNew; t_wUse.textContent=wUse; t_wMoney.textContent=fmtVND(wMoney);
+    rentAmount.textContent=fmtVND(RENT);
+    grand.textContent=fmtVND(RENT+eMoney+wMoney);
+    const d=new Date(); issuedAt.textContent='Ngày lập: '+pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear();
+  }
+  function autoCalcAndSave(){ updateBill(); saveCurrent(); }
+  // ==== VALIDATION: require new > old for both electricity & water ====
+  function validateNewGreaterOld(show=true){
+    const eOld=Number(elecOld.value||0), eNew=Number(elecNew.value||0);
+    const wOld=Number(waterOld.value||0), wNew=Number(waterNew.value||0);
+    if(!(eNew>eOld)){
+      if(show) showBottomError('⚠ Số mới điện phải lớn hơn Số cũ!', false);
+      return false;
+    }
+    if(!(wNew>wOld)){
+      if(show) showBottomError('⚠ Số mới nước phải lớn hơn Số cũ!', false);
+      return false;
+    }
+    return true;
+  }
+
+
+  // deep merge
+  function mergeDeep(dst, src){
+    if(!src) return dst;
+    const out = JSON.parse(JSON.stringify(dst||{}));
+    for(const k of Object.keys(src)){
+      const v = src[k];
+      if(v && typeof v === 'object' && !Array.isArray(v)){
+        out[k] = mergeDeep(out[k]||{}, v);
+      }else if(v!==undefined && v!==null && v!==''){
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
+  // load + migrate
+  function loadMonth(y_m){
+    const monKey = y_m.slice(5,7)+'-'+y_m.slice(0,4); // MM-YYYY
+    const kNew = storageKey(monKey);
+    const kOld = storageKey_OLD(y_m);                // YYYY-MM
+
+    let dataNew=null, dataOld=null;
+    try{ dataNew = JSON.parse(localStorage.getItem(kNew)||'null'); }catch{}
+    try{ dataOld = JSON.parse(localStorage.getItem(kOld)||'null'); }catch{}
+
+    let migrated=false;
+    if((!dataNew) && dataOld){ dataNew=dataOld; migrated=true; }
+    else if(dataNew && dataOld){
+      const needElec=!dataNew.elec || !dataNew.elec.img;
+      const needWater=!dataNew.water || !dataNew.water.img;
+      if(needElec || needWater){ dataNew=mergeDeep(dataNew,dataOld); migrated=true; }
+    }
+    if(migrated){ localStorage.setItem(kNew, JSON.stringify(dataNew)); showToast('Đã tự động chuyển dữ liệu cũ ('+y_m+') sang '+monKey+'.'); }
+
+    const prevRaw=localStorage.getItem(storageKey(prevKey_MMYYYY(monKey))); const prev=prevRaw?JSON.parse(prevRaw):null;
+    const data=dataNew;
+    if(data){
+      elecOld.value=data.elec?.old ?? (prev?.elec?.new ?? 0);
+      elecNew.value=data.elec?.new ?? 0;
+      waterOld.value=data.water?.old ?? (prev?.water?.new ?? 0);
+      waterNew.value=data.water?.new ?? 0;
+      if(data.elec?.img){ elecImg.src=data.elec.img; elecPreview.style.display='block'; } else { elecPreview.style.display='none'; }
+      if(data.water?.img){ waterImg.src=data.water.img; waterPreview.style.display='block'; } else { waterPreview.style.display='none'; }
+      tenant.value=data.tenant||'';
+      showToast('Đã nạp dữ liệu '+monKey+'.');
+    }else{
+      // No data for this month: prefill old from previous month new; allow manual edit.
+      elecOld.value=prev?.elec?.new ?? 0; elecNew.value=0;
+      waterOld.value=prev?.water?.new ?? 0; waterNew.value=0;
+      elecPreview.style.display='none'; waterPreview.style.display='none';
+      showToast('Tháng '+monKey+' chưa có dữ liệu. Số cũ đã lấy từ tháng trước (nếu có).');
+    }
+  }
+
+  // bind photo inputs
+  function bindPhoto(which){
+    const input=which==='elec'?elecPhoto:waterPhoto;
+    input.onchange=async ()=>{
+      if(input.disabled) return;
+      const f=input.files && input.files[0]; if(!f) return;
+      const reading=Number((which==='elec'?elecNew.value:waterNew.value)||0);
+      const url=await processPhoto(f, reading, which==='elec'?'Điện':'Nước');
+      if(which==='elec'){ elecImg.src=url; elecPreview.style.display='block'; } else { waterImg.src=url; waterPreview.style.display='block'; }
+      autoCalcAndSave();
+    };
+  }
+  bindPhoto('elec'); bindPhoto('water');
+
+  // Listeners
+  month.addEventListener('change', ()=>loadMonth(month.value));
+  [elecOld,elecNew,waterOld,waterNew,tenant].forEach(el=>{
+    el.addEventListener('input', autoCalcAndSave);
+    el.addEventListener('change', autoCalcAndSave);
+  });
+
+  // create & share (button always enabled)
+  btnCreate.addEventListener('click', ()=>{
+    
+// YÊU CẦU: Phải có đủ 2 ảnh (điện + nước) trước khi tạo phiếu
+if(!elecImg.src || elecImg.src.trim()==='' || !waterImg.src || waterImg.src.trim()===''){
+  showBottomError('⚠ Cần chụp đủ ảnh chỉ số Điện và Nước trước khi tạo phiếu!', false);
+  return;
+}
+
+    
+// YÊU CẦU: Phải nhập Người thuê
+if(!tenant.value || tenant.value.trim()===''){
+  showBottomError('⚠ Vui lòng nhập tên Người thuê trước khi tạo phiếu!', false);
+  return;
+}
+// Block and show error if invalid readings
+    if(!validateNewGreaterOld(true)) { return; }
+const mm = month.value.slice(5,7), yyyy = month.value.slice(0,4);
+    const monKey = mm + '-' + yyyy;
+    const W=1100,H=1500, canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H; const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#f1f5f9'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#111827'; ctx.font='bold 36px system-ui'; ctx.fillText('PHIẾU THU TIỀN TRỌ — '+monKey, 40, 60);
+    ctx.font='600 22px system-ui'; ctx.fillStyle='#374151';
+    ctx.fillText('Người thuê: '+(tenant.value||''), 40, 95);
+    ctx.fillText('Ngày lập: '+$('#issuedAt').textContent.replace('Ngày lập: ',''), 40, 125);
+    const startY=170,lineH=48;
+    ctx.fillStyle='#e5e7eb'; ctx.fillRect(40,startY-36,W-80,42);
+    ctx.fillStyle='#111827'; ctx.font='700 20px system-ui';
+    ctx.fillText('Mục',48,startY-10); ctx.fillText('Số cũ',270,startY-10); ctx.fillText('Số mới',400,startY-10); ctx.fillText('Tiêu thụ',540,startY-10); ctx.fillText('Đơn giá',700,startY-10);
+    ctx.textAlign='right'; ctx.fillText('Thành tiền', W-48, startY-10); ctx.textAlign='start';
+    const eOld=Number(elecOld.value||0), eNew=Number(elecNew.value||0);
+    const wOld=Number(waterOld.value||0), wNew=Number(waterNew.value||0);
+    const eUse=Math.max(0,eNew-eOld), wUse=Math.max(0,wNew-wOld);
+    const eMoney=eUse*ELEC_RATE, wMoney=wUse*WATER_RATE;
+    function row(y,name,oldV,newV,useV,unit,money){
+      ctx.fillStyle='#1f2937'; ctx.font='700 22px system-ui'; ctx.fillText(name,48,y);
+      ctx.font='500 22px system-ui'; ctx.fillStyle='#4b5563';
+      ctx.fillText(String(oldV),270,y); ctx.fillText(String(newV),400,y); ctx.fillText(String(useV),540,y);
+      ctx.textAlign='right'; ctx.fillText((unit||0).toLocaleString('vi-VN'), 860, y); ctx.fillText((money||0).toLocaleString('vi-VN')+' đ', W-48, y);
+      ctx.textAlign='start';
+    }
+    row(startY+lineH*1,'Tiền phòng','—','—','—',RENT,RENT);
+    row(startY+lineH*2,'Điện',eOld,eNew,eUse,ELEC_RATE,eMoney);
+    row(startY+lineH*3,'Nước',wOld,wNew,wUse,WATER_RATE,wMoney);
+    ctx.font='800 28px system-ui'; ctx.fillStyle='#000'; ctx.textAlign='right';
+    ctx.fillText('TỔNG: '+(RENT+eMoney+wMoney).toLocaleString('vi-VN')+' đ', W-48, startY+lineH*5);
+    ctx.textAlign='start';
+
+    const imgs=[elecImg.src, waterImg.src]; let loaded=0;
+    function finalize(){
+      canvas.toBlob((blob)=>{
+        const fileName='phieu-thu-'+monKey+'.png'; const file=new File([blob],fileName,{type:'image/png'}); const url=URL.createObjectURL(blob);
+        const zaloDeep='zalo://share?url='+encodeURIComponent(url); const zaloWeb='https://zalo.me/share?url='+encodeURIComponent(url);
+        if(navigator.canShare && navigator.canShare({files:[file]})){
+          navigator.share({files:[file], title:'Phiếu thu '+monKey}).catch(()=>{ window.location.href=zaloWeb; });
+        }else{
+          let navigated=false; const timer=setTimeout(()=>{ if(!navigated){ try{ window.location.href=zaloWeb; navigated=true; }catch(e){} setTimeout(()=>{ if(!navigated){ const a=document.createElement('a'); a.href=url; a.download=fileName; a.click(); } }, 800); } }, 700);
+          try{ window.location.href=zaloDeep; navigated=true; }catch(e){}
+        }
+      }, 'image/png');
+      autoCalcAndSave();
+      showToast('Đã tạo phiếu '+monKey+'. Đang mở Zalo chia sẻ…');
+    }
+    imgs.forEach((src,idx)=>{
+      if(!src){ loaded++; if(loaded===imgs.length) finalize(); return; }
+      const im=new Image(); im.onload=()=>{
+        const maxW=(W-120)/2-10; let w=im.width,h=im.height, s=Math.min(1,maxW/w); w=Math.round(w*s); h=Math.round(h*s);
+        const x= idx===0?60:60+maxW+40; const y=startY+lineH*5+40; ctx.drawImage(im,x,y,w,h);
+        loaded++; if(loaded===imgs.length) finalize();
+      }; im.src=src;
+    });
+  });
+
+  // initial load + gate state
+  loadMonth(month.value);
+})();
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const btnViewSaved = document.getElementById("btnViewSaved");
+    if (btnViewSaved) {
+        btnViewSaved.addEventListener("click", function() {
+            const monthSelect = document.getElementById("monthSelect");
+            if (!monthSelect) { alert("Không tìm thấy lựa chọn tháng."); return; }
+            const monthKey = monthSelect.value; // format MM-YYYY
+            const savedKey = "tientro-" + monthKey + "-receipt"; // example key in LocalStorage
+            const imgData = localStorage.getItem(savedKey);
+            if (imgData) {
+                try {
+                    const win = window.open();
+                    if (win) {
+                        win.document.write('<img src="' + imgData + '" style="max-width:100%;"/>');
+                    } else {
+                        // Popup blocked -> trigger download
+                        const a = document.createElement("a");
+                        a.href = imgData;
+                        a.download = monthKey + "_phieu.png";
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                    }
+                } catch (e) {
+                    alert("Không thể mở phiếu đã lưu.");
+                }
+            } else {
+                alert("Chưa có phiếu đã lưu cho tháng này. Vui lòng tạo trước.");
+            }
+        });
+    }
+});
+</script>
+<script>
+(function(){
+  function getMonthKey(){
+    const monthSelect = document.getElementById("monthSelect");
+    if (!monthSelect) return null;
+    return monthSelect.value; // format MM-YYYY
+  }
+
+  function collectInputs(scope){
+    const data = {};
+    const root = scope || document;
+    const fields = root.querySelectorAll('input, select, textarea');
+    fields.forEach(el => {
+      try {
+        const key = el.id || el.name || null;
+        if (!key) return;
+        if (el.type === 'checkbox') data[key] = !!el.checked;
+        else if (el.type === 'radio') { if (el.checked) data[key] = el.value; }
+        else data[key] = el.value;
+      } catch(e){}
+    });
+    return data;
+  }
+
+  function collectImages(scope){
+    const imgs = {};
+    const root = scope || document;
+    // common ids used in this app, fallback to all imgs with data URLs
+    const candidates = [
+      '#electricImage', '#waterImage', '#imgDien', '#imgNuoc', '#electricImg', '#waterImg'
+    ];
+    candidates.forEach(sel => {
+      const el = root.querySelector(sel);
+      if (el && el.tagName === 'IMG' && el.src) imgs[sel.replace('#','')] = el.src;
+    });
+    // also grab any <img> that already holds a data URL (likely captured photos)
+    root.querySelectorAll('img').forEach((im, idx) => {
+      if (im.src && im.src.startsWith('data:image/')) {
+        const key = im.id ? im.id : ('img_'+idx);
+        if (!imgs[key]) imgs[key] = im.src;
+      }
+    });
+    return imgs;
+  }
+
+  function getReceiptPNG(){
+    // Try common receipt canvases/images
+    const canvas = document.querySelector('#receiptCanvas, #invoiceCanvas, #billCanvas, canvas[data-receipt="true"]');
+    if (canvas && canvas.toDataURL) {
+      try { return canvas.toDataURL('image/png'); } catch(e){}
+    }
+    const img = document.querySelector('#receiptImage, img[data-receipt="true"]');
+    if (img && img.src && img.src.startsWith('data:image/')) return img.src;
+    // If there's an <img> previewing the receipt by blob/object URL, we cannot inline reliably without fetching.
+    return null;
+  }
+
+  function saveMonthData(){
+    const monthKey = getMonthKey();
+    if (!monthKey) { alert("Không tìm thấy tháng đang chọn."); return false; }
+
+    const data = {
+      month: monthKey,
+      fields: collectInputs(document),
+      images: collectImages(document),
+      savedAt: new Date().toISOString()
+    };
+
+    try {
+      localStorage.setItem("tientro-" + monthKey, JSON.stringify(data));
+    } catch(e) {
+      console.warn("Lưu dữ liệu thất bại", e);
+      alert("Bộ nhớ trình duyệt đầy hoặc bị chặn. Không thể lưu dữ liệu.");
+      return false;
+    }
+
+    // Save receipt PNG if any
+    const png = getReceiptPNG();
+    if (png) {
+      try {
+        localStorage.setItem("tientro-" + monthKey + "-receipt", png);
+      } catch(e) {
+        console.warn("Lưu ảnh phiếu thất bại", e);
+        // Don't block the main save if image fails; just inform lightly.
+        alert("Đã lưu dữ liệu, nhưng không thể lưu ảnh phiếu (bộ nhớ đầy?).");
+      }
+    }
+    return true;
+  }
+
+  // Attach to the "Tạo phiếu & Gửi" button
+  document.addEventListener("DOMContentLoaded", function(){
+    // Prefer explicit id if present
+    let btn = document.getElementById("btnCreateAndSend");
+    if (!btn) {
+      // fallback: find button by label
+      btn = Array.from(document.querySelectorAll("button")).find(b => /Tạo phiếu\s*&\s*Gửi/.test(b.innerHTML));
+    }
+    if (btn) {
+      btn.addEventListener("click", function(ev){
+        // Try to save first
+        const ok = saveMonthData();
+        // allow existing handlers to continue; do not preventDefault here unless necessary.
+        // If the page previously blocked this button by conditions, our save still executed.
+      }, true); // capture to run before other listeners
+    }
+  });
+})();
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+  document.querySelectorAll('input[type="number"]').forEach(function(inp){
+    inp.disabled = false;
+    inp.readOnly = false;
+  });
+});
+</script>
+<script>
+(function(){
+  function findTenantField() {
+    const candidates = [
+      '#tenantName', '#nguoiThue', 'input[name="tenant"]', 'input[name="nguoiThue"]',
+      'input[placeholder*="Người thuê"]', 'input[placeholder*="VD: Phòng"]'
+    ];
+    for (const sel of candidates) {
+      const el = document.querySelector(sel);
+      if (el) return el;
+    }
+    // fallback: the first text input near a label containing "Người thuê"
+    const labels = Array.from(document.querySelectorAll('label')).filter(lb => /người\s*thuê/i.test(lb.textContent));
+    for (const lb of labels) {
+      const nxt = lb.parentElement && lb.parentElement.querySelector('input[type="text"], input:not([type]), textarea');
+      if (nxt) return nxt;
+    }
+    return null;
+  }
+
+  function numberFrom(el){
+    if (!el) return null;
+    const v = (el.value || '').toString().replace(',', '.').trim();
+    if (v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function findPairs(){
+    // Try to match per resource (điện/nước) using id/name hints
+    const inputs = Array.from(document.querySelectorAll('input[type="number"], input[data-type="number"]'));
+    const olds = inputs.filter(i => /(old|cu|previous|prev)/i.test(i.id+i.name));
+    const news = inputs.filter(i => /(new|moi|current|curr)/i.test(i.id+i.name));
+    const pairs = [];
+
+    function resourceKey(el){
+      const s = (el.id + ' ' + el.name).toLowerCase();
+      if (/điện|dien|electric/.test(s)) return 'electric';
+      if (/nước|nuoc|water/.test(s)) return 'water';
+      return null;
+    }
+
+    // Prefer resource-keyed pairs
+    const map = { electric: {old:null,new:null}, water: {old:null,new:null} };
+    for (const o of olds){ const k = resourceKey(o); if (k && !map[k].old) map[k].old = o; }
+    for (const n of news){ const k = resourceKey(n); if (k && !map[k].new) map[k].new = n; }
+    Object.keys(map).forEach(k => { if (map[k].old && map[k].new) pairs.push([map[k].old, map[k].new]); });
+
+    // Fallback: best-effort global pairing (first old with first new not already used)
+    const used = new Set(pairs.flat());
+    for (const n of news){
+      if (used.has(n)) continue;
+      const o = olds.find(x => !used.has(x));
+      if (o){
+        pairs.push([o, n]);
+        used.add(o); used.add(n);
+      }
+    }
+    return pairs;
+  }
+
+  function allNewGreaterThanOld(){
+    const pairs = findPairs();
+    if (pairs.length === 0) return true; // don't block if we can't detect pairs
+    for (const [oldEl, newEl] of pairs){
+      const o = numberFrom(oldEl);
+      const n = numberFrom(newEl);
+      if (o === null || n === null) return false; // need both values
+      if (!(n > o)) return false; // strictly greater
+    }
+    return true;
+  }
+
+  function tenantFilled(){
+    const t = findTenantField();
+    if (!t) return false;
+    return (t.value || '').trim().length > 0;
+  }
+
+  function updateCreateButton(){
+    const btn = document.getElementById('btnCreateAndSend') || Array.from(document.querySelectorAll('button')).find(b => /Tạo phiếu\s*&\s*Gửi/.test(b.innerHTML));
+    if (!btn) return;
+    const ok = (allNewGreaterThanOld() && (document.getElementById('elecImg')?.src && document.getElementById('waterImg')?.src) && tenantFilled());
+    btn.disabled = !ok;
+    btn.classList.toggle('opacity-50', !ok);
+    btn.title = ok ? '' : 'Cần nhập hợp lệ (Số mới > Số cũ), chụp đủ 2 ảnh và điền Người thuê';
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    updateCreateButton();
+    // Watch inputs
+    const watch = function(root){
+      root.querySelectorAll('input, select, textarea').forEach(el => {
+        el.addEventListener('input', updateCreateButton);
+        el.addEventListener('change', updateCreateButton);
+      });
+    };
+    watch(document);
+    // Mutation observer in case of dynamic forms
+    const obs = new MutationObserver(() => { updateCreateButton(); });
+    obs.observe(document.body, {childList:true, subtree:true});
+  });
+})();
+</script>
+<input accept="image/*" capture="environment" id="elecPhotoInput" style="display:none" type="file"/>
+<input accept="image/*" capture="environment" id="waterPhotoInput" style="display:none" type="file"/>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Helper: find by many possible ids
+  function $(ids){ for (const id of ids){ const el = document.getElementById(id); if (el) return el; } return null; }
+
+  const elecNew = $('elecNew,soMoiDien,dienNew,elec_new'.split(','));
+  const waterNew = $('waterNew,soMoiNuoc,nuocNew,water_new'.split(','));
+
+  // Candidate buttons
+  const btnElec = $('btnCaptureElec,captureElec,btnCameraElec,btnChupDien'.split(','));
+  const btnWater = $('btnCaptureWater,captureWater,btnCameraWater,btnChupNuoc'.split(','));
+
+  // Hidden inputs
+  const inputElec = $('elecPhotoInput,photoElecInput'.split(','));
+  const inputWater = $('waterPhotoInput,photoWaterInput'.split(','));
+
+  // Always make capture available if elements exist
+  function activate(btn, input){
+    if (!btn || !input) return;
+    btn.removeAttribute('disabled');
+    btn.setAttribute('aria-disabled','false');
+    input.setAttribute('accept','image/*');
+    input.setAttribute('capture','environment');
+
+    // Clicking button opens file chooser / camera
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      input.click();
+    });
+  }
+
+  activate(btnElec, inputElec);
+  activate(btnWater, inputWater);
+
+  // Enable buttons when user types new readings (if buttons exist)
+  function wireEnable(inputField, btn){
+    if (!inputField || !btn) return;
+    const update = () => {
+      const hasVal = String(inputField.value || '').trim().length > 0;
+      if (hasVal) {
+        btn.removeAttribute('disabled');
+        btn.setAttribute('aria-disabled','false');
+      }
+    };
+    ['input','change','blur','keyup'].forEach(evt => inputField.addEventListener(evt, update));
+    update();
+  }
+
+  wireEnable(elecNew, btnElec);
+  wireEnable(waterNew, btnWater);
+});
+</script>
+<script>
+// ===== AUTO STAMP & SAVE (MM-YYYY + chỉ số + timestamp) =====
+(function(){
+  function $(ids){ for (const id of ids){ const el = document.getElementById(id); if (el) return el; } return null; }
+  function getMonthText(){
+    // Try common IDs/selectors storing MM-YYYY
+    const cand = [
+      ...'monthSelect,thangSelect,monthInput,kyThang,period,chonThang,selectMonth,thangKy'.split(','),
+    ];
+    for (const id of cand){
+      const el = document.getElementById(id);
+      if (el){
+        const v = (el.value || el.textContent || '').trim();
+        if (/^\d{2}-\d{4}$/.test(v)) return v;
+        // If it's a <select>, try selected option text
+        if (el.tagName === 'SELECT'){
+          const opt = el.options && el.options[el.selectedIndex];
+          if (opt){
+            const t = (opt.value || opt.text || '').trim();
+            if (/^\d{2}-\d{4}$/.test(t)) return t;
+          }
+        }
+      }
+    }
+    // Heuristic: look for any input/select with value like MM-YYYY
+    const els = Array.from(document.querySelectorAll('input,select,span,div'));
+    for (const el of els){
+      const v = (el.value || el.textContent || '').trim();
+      const m = v.match(/(\d{2}-\d{4})/);
+      if (m) return m[1];
+    }
+    // Fallback: current month
+    const d = new Date();
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const yyyy = d.getFullYear();
+    return `${mm}-${yyyy}`;
+  }
+
+  function getElecNew(){
+    const el = $( 'elecNew,soMoiDien,dienNew,elec_new'.split(',') );
+    return el ? String(el.value||'').trim() : '';
+  }
+  function getWaterNew(){
+    const el = $( 'waterNew,soMoiNuoc,nuocNew,water_new'.split(',') );
+    return el ? String(el.value||'').trim() : '';
+  }
+
+  function saveDataUrl(kind, mmYYYY, dataUrl){
+    const key = `photo:${kind}:${mmYYYY}`;
+    try {
+      localStorage.setItem(key, dataUrl);
+    } catch(e){
+      try { sessionStorage.setItem(key, dataUrl); } catch(e2){ /* ignore */ }
+    }
+  }
+
+  function formatNow(){
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mi = String(d.getMinutes()).padStart(2,'0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+  }
+
+  function drawStamp(ctx, canvas, mmYYYY, line1, line2){
+    const PAD = Math.round(Math.max(canvas.width, canvas.height) * 0.02);
+    const boxW = Math.round(canvas.width * 0.9);
+    const boxH = Math.round(canvas.height * 0.18);
+    const x = Math.round((canvas.width - boxW)/2);
+    const y = canvas.height - boxH - PAD;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(x, y, boxW, boxH);
+
+    const base = Math.round(Math.min(canvas.width, canvas.height) * 0.045);
+    const big = Math.round(base * 1.3);
+    ctx.fillStyle = '#fff';
+    ctx.textBaseline = 'top';
+    ctx.font = `600 ${big}px system-ui, -apple-system, Segoe UI, Roboto, Arial`;
+
+    const title = `Kỳ: ${mmYYYY}`;
+    const tw = ctx.measureText(title).width;
+    ctx.fillText(title, Math.round(canvas.width/2 - tw/2), y + PAD);
+
+    ctx.font = `600 ${base}px system-ui, -apple-system, Segoe UI, Roboto, Arial`;
+    const gap = Math.round(base * 0.5);
+    ctx.fillText(line1, x + PAD, y + PAD + big + gap);
+    ctx.fillText(line2, x + PAD, y + PAD + big + gap + base + gap);
+  }
+
+  async function processAndSave(file, kind){
+    if (!file) return;
+    const mmYYYY = getMonthText();
+    const img = await new Promise((res, rej)=>{
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+    const image = await new Promise((res, rej)=>{
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = img;
+    });
+
+    const maxSide = 2000;
+    let { width, height } = image;
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, width, height);
+
+    const now = formatNow();
+    const eNew = getElecNew();
+    const wNew = getWaterNew();
+    let line1='', line2='';
+    if (kind === 'ELEC') {
+      line1 = `Điện (Số mới): ${eNew || '—'}`;
+      line2 = `Chụp: ${now}`;
+    } else {
+      line1 = `Nước (Số mới): ${wNew || '—'}`;
+      line2 = `Chụp: ${now}`;
+    }
+
+    drawStamp(ctx, canvas, mmYYYY, line1, line2);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    saveDataUrl(kind, mmYYYY, dataUrl);
+
+    try {
+      const w = window.open();
+      if (w) { w.document.write('<img style="max-width:100%" src="'+dataUrl+'">'); }
+    } catch(e){ /* ignore */ }
+  }
+
+  function wireInput(inputEl, kind){
+    if (!inputEl) return;
+    inputEl.addEventListener('change', async (e)=>{
+      const f = e.target.files && e.target.files[0];
+      await processAndSave(f, kind);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    const inputElec = document.getElementById('elecPhotoInput') || document.getElementById('photoElecInput');
+    const inputWater = document.getElementById('waterPhotoInput') || document.getElementById('photoWaterInput');
+    wireInput(inputElec, 'ELEC');
+    wireInput(inputWater, 'WATER');
+  });
+})();
+</script>
+<style>
+/* FORCE-ENABLE camera buttons even if previous CSS tried to dim/disable them */
+.btn-camera, [data-camera], .camera-btn {
+  pointer-events: auto !important;
+  opacity: 1 !important;
+  filter: none !important;
+  display: inline-flex !important;
+}
+/* Remove generic "disabled" look */
+button.disabled, .opacity-50, .pointer-events-none {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  // Helper to match buttons by text content
+  function findButtonByText(text){
+    const candidates = Array.from(document.querySelectorAll('button, a[role="button"]'));
+    return candidates.find(el => (el.textContent||'').trim().toLowerCase().includes(text.toLowerCase()));
+  }
+  const elecBtn = document.getElementById('btnCaptureElec') || findButtonByText('Chụp ảnh chỉ số điện');
+  const waterBtn = document.getElementById('btnCaptureWater') || findButtonByText('Chụp ảnh chỉ số nước');
+
+  function unlock(btn){
+    if (!btn) return;
+    btn.disabled = false;
+    btn.setAttribute('aria-disabled','false');
+    btn.classList.remove('disabled','opacity-50','pointer-events-none');
+    btn.style.pointerEvents = 'auto';
+    btn.style.opacity = '';
+    btn.style.filter = '';
+    btn.style.display = 'inline-flex';
+  }
+  unlock(elecBtn);
+  unlock(waterBtn);
+
+  // Ensure clicking still opens camera
+  const inputElec = document.getElementById('elecPhotoInput') || document.getElementById('photoElecInput');
+  const inputWater = document.getElementById('waterPhotoInput') || document.getElementById('photoWaterInput');
+  if (elecBtn && inputElec) elecBtn.addEventListener('click', e => { e.preventDefault(); inputElec.click(); });
+  if (waterBtn && inputWater) waterBtn.addEventListener('click', e => { e.preventDefault(); inputWater.click(); });
+});
+</script>
+<div class="footer" id="installBar" style="display:none">
+<button class="btn btn-primary" id="btnInstall">⬇️ Cài ứng dụng</button>
+<button class="btn" id="btnHideInstall" style="background:#e5e7eb">Ẩn</button>
+</div>
+<script>
+// Register service worker
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+}
+
+// A2HS for Android/Chromium
+let deferredPrompt = null;
+const installBar = document.getElementById("installBar");
+const btnInstall = document.getElementById("btnInstall");
+const btnHideInstall = document.getElementById("btnHideInstall");
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (installBar) installBar.style.display = "flex";
+});
+
+if (btnInstall) {
+  btnInstall.addEventListener("click", async () => {
+    if (!deferredPrompt) { installBar.style.display = "none"; return; }
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBar.style.display = "none";
+  });
+}
+if (btnHideInstall) {
+  btnHideInstall.addEventListener("click", () => { installBar.style.display = "none"; });
+}
+
+// iOS: show hint once if not standalone
+(function(){
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+  if (isIOS && !isStandalone) {
+    const key = "pwa-ios-hint-shown";
+    if (!localStorage.getItem(key)) {
+      const t = document.getElementById("toastMsg");
+      const c = document.getElementById("toast");
+      if (t && c) {
+        t.innerText = "Trên iPhone: Nhấn nút Chia sẻ (biểu tượng mũi tên ↑) → 'Add to Home Screen' để cài ứng dụng.";
+        c.style.display = "block";
+        setTimeout(()=> c.style.display="none", 8000);
+        localStorage.setItem(key, "1");
+      }
+    }
+  }
+})();
+</script>
+<div class="error-bar" id="errorBar" style="display:none">
+<span id="errorMsg"></span>
+</div>
+<script>
+function showBottomError(msg, autoHide=true){
+  const bar = document.getElementById('errorBar');
+  const m = document.getElementById('errorMsg');
+  m.textContent = msg;
+  bar.style.display = 'block';
+  if(autoHide){
+    setTimeout(()=> bar.style.display = 'none', 5000);
+  }
+}
+</script>
+</body>
+</html>
